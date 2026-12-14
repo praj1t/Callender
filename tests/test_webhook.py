@@ -1,3 +1,4 @@
+import json
 from fastapi.testclient import TestClient
 import app.main as main
 
@@ -69,3 +70,14 @@ def test_webhook_correct_secret(monkeypatch):
     monkeypatch.setattr(main.appointment_graph,"invoke",lambda state, config: {"status": "available","result_message": "That appointment time is available."})
     response = client.post("/vapi/webhook",json=fake_tool_call_payload(),headers={"x-vapi-secret": "real-secret"})
     assert response.status_code == 200
+
+def test_webhook_graph_crash(monkeypatch):
+    monkeypatch.setattr(main,"VAPI_SECRET",None)
+    def broken_graph_invoke(state, config):
+        raise RuntimeError("Google token expired, delete token.json and log in again")
+
+    monkeypatch.setattr(main.appointment_graph,"invoke",broken_graph_invoke)
+    response = client.post("/vapi/webhook",json=fake_tool_call_payload())
+    assert response.status_code == 200
+    result = json.loads(response.json()["results"][0]["result"])
+    assert result == {"status": "error","message": "Calendar is unavailable right now."}

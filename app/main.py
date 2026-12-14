@@ -45,7 +45,14 @@ def vapi_webhook(payload: dict, request: Request):
 
         graph_input = {"action": tool_name,**arguments}
         config = {"configurable": {"thread_id": call_id}}
-        graph_result = appointment_graph.invoke(graph_input,config=config)
+        try:
+            graph_result = appointment_graph.invoke(graph_input,config=config)
+        except Exception as error:
+            logger.exception("call_id=%s action=%s graph_error=%s", call_id, tool_name, error)
+            graph_result = {
+                "status": "error",
+                "result_message": "Calendar is unavailable right now."
+            }
 
         total_latency_ms = round((time.perf_counter() - request_start) * 1000,2)
 

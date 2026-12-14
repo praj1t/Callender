@@ -39,9 +39,9 @@ The assistant keeps the appointment context during the conversation, calls the r
 - rejects invalid or past scheduling requests
 - keeps internal appointment IDs hidden from the caller
 - records node-level and total backend latency
-- includes 17 automated pytest tests
+- includes 18 automated pytest tests
 
-**4 scheduling workflows · 17 automated tests · real Google Calendar integration · latency tracking**
+**4 scheduling workflows · 18 automated tests · real Google Calendar integration · latency tracking**
 
 ---
 
@@ -316,6 +316,8 @@ The Vapi assistant also gets the current date and time in its system prompt so d
 - `credentials.json`, `token.json` and `.env` stay local and are excluded from Git.
 - The webhook checks the `x-vapi-secret` header against `VAPI_SECRET` from `.env` and returns `401` if it doesn't match. If `VAPI_SECRET` isn't set, the server logs a warning at startup and lets every request through, which is only meant for local testing.
 - Appointment IDs are only passed between the backend and the LLM in tool results. The caller never hears them.
+- The server never starts the Google browser login. Only the login command and the experiment scripts do that.
+- If anything fails inside the graph (for example an expired Google token), the real error is logged and Vapi gets `{"status": "error", "message": "Calendar is unavailable right now."}` instead of a 500.
 
 ---
 
@@ -377,11 +379,19 @@ credentials.json
 8. Put it in the project root.
 9. If the OAuth app is still in testing mode, add your Google account under **Test users**.
 
-The first successful login creates:
+Then log in once from the project root:
+
+```bash
+python -c "from app.services.appointment_service import browser_login; browser_login()"
+```
+
+That opens the browser and creates:
 
 ```text
 token.json
 ```
+
+The server itself never opens the browser login. If `token.json` is missing or can't be refreshed, it logs `Google token expired, delete token.json and log in again`, and Vapi gets `Calendar is unavailable right now.` for that tool call. Delete `token.json` and run the login command again.
 
 Both files should stay local and are excluded from Git.
 
@@ -529,7 +539,7 @@ The same conversation should go through all four workflow types while keeping th
 
 ## Testing
 
-The project currently has **17 passing pytest tests**.
+The project currently has **18 passing pytest tests**.
 
 The tests cover:
 
@@ -543,6 +553,7 @@ The tests cover:
 - LangGraph booking routing
 - Vapi webhook handling
 - wrong and correct Vapi secret
+- graph errors returned to Vapi instead of a 500
 - latency data produced by graph execution
 - node timings only containing the current request
 - rescheduling by 15 minutes over the same appointment
@@ -562,7 +573,7 @@ pytest -v
 Example result:
 
 ```text
-17 passed
+18 passed
 ```
 
 ### Test Result

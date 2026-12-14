@@ -1,6 +1,8 @@
 import os
+import logging
 import threading
 from datetime import datetime, timedelta
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -9,6 +11,9 @@ from googleapiclient.errors import HttpError
 
 SCOPES = ["https://www.googleapis.com/auth/calendar"]
 CALENDAR_ID = "primary"
+TOKEN_ERROR = "Google token expired, delete token.json and log in again"
+
+logger = logging.getLogger(__name__)
 
 cached = threading.local()
 booking_lock = threading.Lock()
@@ -18,22 +23,33 @@ def get_calendar_service():
     if getattr(cached, "service", None) and cached.credentials.valid:
         return cached.service
 
-    credentials = None
+    if not os.path.exists("token.json"):
+        logger.error("calendar_auth error=%s", TOKEN_ERROR)
+        raise RuntimeError(TOKEN_ERROR)
 
-    if os.path.exists("token.json"):
-        credentials = Credentials.from_authorized_user_file("token.json",SCOPES)
+    credentials = Credentials.from_authorized_user_file("token.json",SCOPES)
 
-    if not credentials or not credentials.valid:
-        if credentials and credentials.expired and credentials.refresh_token:
-            credentials.refresh(Request())
+    if not credentials.valid:
+        if credentials.expired and credentials.refresh_token:
+            try:
+                credentials.refresh(Request())
+            except RefreshError:
+                logger.error("calendar_auth error=%s", TOKEN_ERROR)
+                raise
         else:
-            flow = InstalledAppFlow.from_client_secrets_file("credentials.json",SCOPES)
-            credentials = flow.run_local_server(port=0)
+            logger.error("calendar_auth error=%s", TOKEN_ERROR)
+            raise RuntimeError(TOKEN_ERROR)
         with open("token.json", "w") as token_file:
             token_file.write(credentials.to_json())
     cached.credentials = credentials
     cached.service = build("calendar", "v3", credentials=credentials, cache_discovery=False)
     return cached.service
+
+def browser_login():
+    flow = InstalledAppFlow.from_client_secrets_file("credentials.json",SCOPES)
+    credentials = flow.run_local_server(port=0)
+    with open("token.json", "w") as token_file:
+        token_file.write(credentials.to_json())
 
 def check_availability(start_time, duration_minutes=30, ignore_event_id=None):
 

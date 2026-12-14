@@ -1,10 +1,14 @@
+import os
 import time
 import uuid
 from datetime import datetime, timedelta
 from app.graph.workflow import appointment_graph
-from app.services.appointment_service import cancel_appointment
+from app.services.appointment_service import cancel_appointment, browser_login
 
 RUNS = 5
+
+if not os.path.exists("token.json"):
+    browser_login()
 
 timings = {
     "check_availability": [],

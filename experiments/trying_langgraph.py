@@ -1,4 +1,9 @@
+import os
 from app.graph.workflow import appointment_graph
+from app.services.appointment_service import browser_login
+
+if not os.path.exists("token.json"):
+    browser_login()
 
 appointment_id = "sqc8lnodtabe4tnnd96f30efl4"
 
