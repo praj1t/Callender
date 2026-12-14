@@ -1,8 +1,12 @@
 import json
-from fastapi import FastAPI, Request
+import os
+from fastapi import FastAPI, Request, HTTPException
+from dotenv import load_dotenv
 import logging
 import time
 from app.graph.workflow import appointment_graph
+
+load_dotenv()
 
 app = FastAPI(title="Vapi LangGraph Appointment Agent")
 
@@ -10,13 +14,19 @@ logging.basicConfig(level=logging.INFO,format="%(asctime)s | %(levelname)s | %(m
 
 logger = logging.getLogger(__name__)
 
+VAPI_SECRET = os.getenv("VAPI_SECRET")
+if not VAPI_SECRET:
+    logger.warning("VAPI_SECRET is not set, webhook requests will not be checked")
+
 @app.get("/health")
 async def health():
     return {"status": "ok"}
 
 @app.post("/vapi/webhook")
-def vapi_webhook(payload: dict):
+def vapi_webhook(payload: dict, request: Request):
     request_start = time.perf_counter()
+    if VAPI_SECRET and request.headers.get("x-vapi-secret") != VAPI_SECRET:
+        raise HTTPException(status_code=401, detail="Invalid Vapi secret")
     message = payload.get("message", {})
 
     if message.get("type") != "tool-calls":
