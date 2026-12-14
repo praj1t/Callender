@@ -11,6 +11,7 @@ SCOPES = ["https://www.googleapis.com/auth/calendar"]
 CALENDAR_ID = "primary"
 
 cached = threading.local()
+booking_lock = threading.Lock()
 
 def get_calendar_service():
 
@@ -73,9 +74,6 @@ def create_appointment(
     start_time,
     duration_minutes=30
 ):
-    if not check_availability(start_time, duration_minutes):
-        return None
-
     service = get_calendar_service()
 
     start = datetime.fromisoformat(start_time)
@@ -92,10 +90,14 @@ def create_appointment(
         }
     }
 
-    created_event = service.events().insert(
-        calendarId=CALENDAR_ID,
-        body=event
-    ).execute()
+    with booking_lock:
+        if not check_availability(start_time, duration_minutes):
+            return None
+
+        created_event = service.events().insert(
+            calendarId=CALENDAR_ID,
+            body=event
+        ).execute()
 
     return {
         "appointment_id": created_event["id"],
@@ -121,16 +123,17 @@ def reschedule_appointment(appointment_id,new_start_time,duration_minutes=30):
     if event is None:
         return {"status": "not_found"}
 
-    if not check_availability(new_start_time, duration_minutes, ignore_event_id=appointment_id):
-        return {"status": "unavailable"}
-
     service = get_calendar_service()
     new_start = datetime.fromisoformat(new_start_time)
     new_end = new_start + timedelta(minutes=duration_minutes)
     old_start = event["start"]["dateTime"]
     event["start"]["dateTime"] = new_start.isoformat()
     event["end"]["dateTime"] = new_end.isoformat()
-    updated_event = service.events().update(calendarId=CALENDAR_ID,eventId=appointment_id,body=event).execute()
+
+    with booking_lock:
+        if not check_availability(new_start_time, duration_minutes, ignore_event_id=appointment_id):
+            return {"status": "unavailable"}
+        updated_event = service.events().update(calendarId=CALENDAR_ID,eventId=appointment_id,body=event).execute()
 
     return {
         "status": "success",
