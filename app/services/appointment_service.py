@@ -1,4 +1,5 @@
 import os
+import threading
 from datetime import datetime, timedelta
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
@@ -9,7 +10,12 @@ from googleapiclient.errors import HttpError
 SCOPES = ["https://www.googleapis.com/auth/calendar"]
 CALENDAR_ID = "primary"
 
+cached = threading.local()
+
 def get_calendar_service():
+
+    if getattr(cached, "service", None) and cached.credentials.valid:
+        return cached.service
 
     credentials = None
 
@@ -24,7 +30,9 @@ def get_calendar_service():
             credentials = flow.run_local_server(port=0)
         with open("token.json", "w") as token_file:
             token_file.write(credentials.to_json())
-    return build("calendar", "v3", credentials=credentials, cache_discovery=False)
+    cached.credentials = credentials
+    cached.service = build("calendar", "v3", credentials=credentials, cache_discovery=False)
+    return cached.service
 
 def check_availability(start_time, duration_minutes=30):
 
