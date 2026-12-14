@@ -1,0 +1,88 @@
+RUN 1  slot=2026-12-16T06:00:00-05:00
+Please visit this URL to authorize this application: https://accounts.google.com/o/oauth2/auth?response_type=code&client_id=1097560245096-qf6j1s4qqdo2th6frmjsp20tm0rfpo4h.apps.googleusercontent.com&redirect_uri=http%3A%2F%2Flocalhost%3A54073%2F&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar&state=PuxU5Esp67aHTZhZh6C5G2nmqgDUr4&code_challenge=ddCYwAJESfZ0Yf4X5cuC5B6lLZ2HIVtU2xd-LiBYcfQ&code_challenge_method=S256&access_type=offline
+check_availability status=available total_ms=11636.39
+book_appointment status=success total_ms=1139.27
+reschedule_appointment status=success total_ms=2086.31
+cancel_appointment status=success total_ms=865.72
+
+RUN 2  slot=2026-12-17T06:00:00-05:00
+check_availability status=available total_ms=453.82
+book_appointment status=success total_ms=1142.31
+reschedule_appointment status=success total_ms=2052.56
+cancel_appointment status=success total_ms=795.07
+
+RUN 3  slot=2026-12-18T06:00:00-05:00
+check_availability status=available total_ms=316.72
+book_appointment status=success total_ms=1209.31
+reschedule_appointment status=success total_ms=2002.49
+cancel_appointment status=success total_ms=950.91
+
+RUN 4  slot=2026-12-19T06:00:00-05:00
+check_availability status=available total_ms=332.72
+book_appointment status=success total_ms=1192.92
+reschedule_appointment status=success total_ms=1740.13
+cancel_appointment status=success total_ms=840.58
+
+RUN 5  slot=2026-12-20T06:00:00-05:00
+check_availability status=available total_ms=307.96
+book_appointment status=success total_ms=1156.71
+reschedule_appointment status=success total_ms=1983.88
+cancel_appointment status=success total_ms=778.43
+
+RESULTS (ms)
+
+check_availability
+  cold (run 1)
+  total                avg= 11636.39  min= 11636.39  max= 11636.39
+  validate             avg=     0.01  min=     0.01  max=     0.01
+  check_availability   avg= 11629.14  min= 11629.14  max= 11629.14
+  finalize             avg=     0.00  min=     0.00  max=     0.00
+  warm (runs 2-5, 4 runs)
+  total                avg=   352.81  min=   307.96  max=   453.82
+  validate             avg=     0.01  min=     0.00  max=     0.01
+  check_availability   avg=   349.54  min=   304.53  max=   451.39
+  finalize             avg=     0.00  min=     0.00  max=     0.00
+
+book_appointment
+  cold (run 1)
+  total                avg=  1139.27  min=  1139.27  max=  1139.27
+  validate             avg=     0.01  min=     0.01  max=     0.01
+  check_availability   avg=   333.74  min=   333.74  max=   333.74
+  book                 avg=   801.70  min=   801.70  max=   801.70
+  finalize             avg=     0.00  min=     0.00  max=     0.00
+  warm (runs 2-5, 4 runs)
+  total                avg=  1175.31  min=  1142.31  max=  1209.31
+  validate             avg=     0.00  min=     0.00  max=     0.00
+  check_availability   avg=   361.75  min=   314.56  max=   400.96
+  book                 avg=   810.11  min=   773.69  max=   839.21
+  finalize             avg=     0.00  min=     0.00  max=     0.00
+
+reschedule_appointment
+  cold (run 1)
+  total                avg=  2086.31  min=  2086.31  max=  2086.31
+  validate             avg=     0.01  min=     0.01  max=     0.01
+  find_existing        avg=   398.47  min=   398.47  max=   398.47
+  check_availability   avg=   461.04  min=   461.04  max=   461.04
+  reschedule           avg=  1222.49  min=  1222.49  max=  1222.49
+  finalize             avg=     0.00  min=     0.00  max=     0.00
+  warm (runs 2-5, 4 runs)
+  total                avg=  1944.77  min=  1740.13  max=  2052.56
+  validate             avg=     0.01  min=     0.00  max=     0.01
+  find_existing        avg=   414.30  min=   311.20  max=   521.59
+  check_availability   avg=   319.68  min=   308.32  max=   332.94
+  reschedule           avg=  1205.43  min=  1114.63  max=  1378.39
+  finalize             avg=     0.00  min=     0.00  max=     0.00
+
+cancel_appointment
+  cold (run 1)
+  total                avg=   865.72  min=   865.72  max=   865.72
+  validate             avg=     0.00  min=     0.00  max=     0.00
+  find_existing        avg=   342.22  min=   342.22  max=   342.22
+  cancel               avg=   519.54  min=   519.54  max=   519.54
+  finalize             avg=     0.00  min=     0.00  max=     0.00
+  warm (runs 2-5, 4 runs)
+  total                avg=   841.25  min=   778.43  max=   950.91
+  validate             avg=     0.00  min=     0.00  max=     0.00
+  find_existing        avg=   361.26  min=   340.00  max=   380.04
+  cancel               avg=   474.38  min=   433.65  max=   567.49
+  finalize             avg=     0.00  min=     0.00  max=     0.00
