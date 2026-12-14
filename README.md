@@ -172,15 +172,11 @@ and finish with:
 
 ### Call memory
 
-Vapi's `call.id` is used as the LangGraph `thread_id`.
+LangGraph does not remember anything between tool calls. Every tool call starts the graph with fresh state, so `node_timings_ms` only has the nodes from that one request.
 
-```text
-Vapi call.id → LangGraph thread_id
-```
+The appointment ID is remembered by the Vapi conversation itself. After booking, the Google Calendar event ID is returned in the tool result, the LLM sees it there, and it passes the same ID back in later `reschedule_appointment` or `cancel_appointment` calls. The caller never has to say it out loud.
 
-That lets the graph keep checkpoints tied to the same live call.
-
-After booking, the Google Calendar event ID is returned in the tool result. Vapi can reuse that ID later in the same conversation for rescheduling or cancellation without ever asking the caller to say it out loud.
+Vapi's `call.id` is still passed as the LangGraph `thread_id`, but only so every log line from the same call has the same `call_id`.
 
 ---
 

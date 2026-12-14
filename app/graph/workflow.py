@@ -1,5 +1,4 @@
 from langgraph.graph import StateGraph, START, END
-from langgraph.checkpoint.memory import InMemorySaver
 import logging
 import time
 from app.graph.state import AppointmentState
@@ -82,6 +81,4 @@ builder.add_edge("handle_error", "finalize")
 
 builder.add_edge("finalize", END)
 
-memory = InMemorySaver()
-
-appointment_graph = builder.compile(checkpointer=memory)
+appointment_graph = builder.compile()
