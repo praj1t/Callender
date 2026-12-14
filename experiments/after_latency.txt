@@ -1,0 +1,79 @@
+RUN 1  slot=2026-12-16T06:00:00-05:00
+check_availability status=available total_ms=499.87
+book_appointment status=success total_ms=337.98
+reschedule_appointment status=success total_ms=644.13
+cancel_appointment status=success total_ms=257.91
+
+RUN 2  slot=2026-12-17T06:00:00-05:00
+check_availability status=available total_ms=186.35
+book_appointment status=success total_ms=371.52
+reschedule_appointment status=success total_ms=585.15
+cancel_appointment status=success total_ms=310.2
+
+RUN 3  slot=2026-12-18T06:00:00-05:00
+check_availability status=available total_ms=92.84
+book_appointment status=success total_ms=438.31
+reschedule_appointment status=success total_ms=739.91
+cancel_appointment status=success total_ms=205.58
+
+RUN 4  slot=2026-12-19T06:00:00-05:00
+check_availability status=available total_ms=117.15
+book_appointment status=success total_ms=402.45
+reschedule_appointment status=success total_ms=626.72
+cancel_appointment status=success total_ms=332.17
+
+RUN 5  slot=2026-12-20T06:00:00-05:00
+check_availability status=available total_ms=108.57
+book_appointment status=success total_ms=328.39
+reschedule_appointment status=success total_ms=555.69
+cancel_appointment status=success total_ms=261.89
+
+RESULTS (ms)
+
+check_availability
+  cold (run 1)
+  total                avg=   499.87  min=   499.87  max=   499.87
+  validate             avg=     0.01  min=     0.01  max=     0.01
+  check_availability   avg=   494.86  min=   494.86  max=   494.86
+  finalize             avg=     0.00  min=     0.00  max=     0.00
+  warm (runs 2-5, 4 runs)
+  total                avg=   126.23  min=    92.84  max=   186.35
+  validate             avg=     0.01  min=     0.00  max=     0.01
+  check_availability   avg=   124.57  min=    91.54  max=   184.90
+  finalize             avg=     0.00  min=     0.00  max=     0.00
+
+book_appointment
+  cold (run 1)
+  total                avg=   337.98  min=   337.98  max=   337.98
+  validate             avg=     0.01  min=     0.01  max=     0.01
+  book                 avg=   335.72  min=   335.72  max=   335.72
+  finalize             avg=     0.00  min=     0.00  max=     0.00
+  warm (runs 2-5, 4 runs)
+  total                avg=   385.17  min=   328.39  max=   438.31
+  validate             avg=     0.01  min=     0.00  max=     0.01
+  book                 avg=   383.39  min=   326.54  max=   436.53
+  finalize             avg=     0.00  min=     0.00  max=     0.00
+
+reschedule_appointment
+  cold (run 1)
+  total                avg=   644.13  min=   644.13  max=   644.13
+  validate             avg=     0.01  min=     0.01  max=     0.01
+  reschedule           avg=   642.48  min=   642.48  max=   642.48
+  finalize             avg=     0.00  min=     0.00  max=     0.00
+  warm (runs 2-5, 4 runs)
+  total                avg=   626.87  min=   555.69  max=   739.91
+  validate             avg=     0.01  min=     0.00  max=     0.01
+  reschedule           avg=   625.37  min=   554.28  max=   737.95
+  finalize             avg=     0.00  min=     0.00  max=     0.00
+
+cancel_appointment
+  cold (run 1)
+  total                avg=   257.91  min=   257.91  max=   257.91
+  validate             avg=     0.01  min=     0.01  max=     0.01
+  cancel               avg=   254.00  min=   254.00  max=   254.00
+  finalize             avg=     0.00  min=     0.00  max=     0.00
+  warm (runs 2-5, 4 runs)
+  total                avg=   277.46  min=   205.58  max=   332.17
+  validate             avg=     0.00  min=     0.00  max=     0.00
+  cancel               avg=   276.07  min=   204.35  max=   330.32
+  finalize             avg=     0.00  min=     0.00  max=     0.00

@@ -1,5 +1,4 @@
 RUN 1  slot=2026-12-16T06:00:00-05:00
-Please visit this URL to authorize this application: https://accounts.google.com/o/oauth2/auth?response_type=code&client_id=1097560245096-qf6j1s4qqdo2th6frmjsp20tm0rfpo4h.apps.googleusercontent.com&redirect_uri=http%3A%2F%2Flocalhost%3A54073%2F&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar&state=PuxU5Esp67aHTZhZh6C5G2nmqgDUr4&code_challenge=ddCYwAJESfZ0Yf4X5cuC5B6lLZ2HIVtU2xd-LiBYcfQ&code_challenge_method=S256&access_type=offline
 check_availability status=available total_ms=11636.39
 book_appointment status=success total_ms=1139.27
 reschedule_appointment status=success total_ms=2086.31
