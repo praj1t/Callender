@@ -15,9 +15,8 @@ async def health():
     return {"status": "ok"}
 
 @app.post("/vapi/webhook")
-async def vapi_webhook(request: Request):
+def vapi_webhook(payload: dict):
     request_start = time.perf_counter()
-    payload = await request.json()
     message = payload.get("message", {})
 
     if message.get("type") != "tool-calls":
