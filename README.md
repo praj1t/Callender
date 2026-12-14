@@ -1,4 +1,4 @@
-# Callendar
+# Callender
 
 ### [ AI Voice Appointment Agent ] 
 A real-time voice scheduling agent that can **check availability, book, reschedule and cancel appointments directly in Google Calendar**.
@@ -39,9 +39,9 @@ The assistant keeps the appointment context during the conversation, calls the r
 - rejects invalid or past scheduling requests
 - keeps internal appointment IDs hidden from the caller
 - records node-level and total backend latency
-- includes 10 automated pytest tests
+- includes 17 automated pytest tests
 
-**4 scheduling workflows · 10 automated tests · real Google Calendar integration · latency tracking**
+**4 scheduling workflows · 17 automated tests · real Google Calendar integration · latency tracking**
 
 ---
 
@@ -105,7 +105,7 @@ Each part has a pretty specific job:
 |---|---|
 | **Vapi** | handles the live conversation, transcription, model response, tool selection and voice output |
 | **FastAPI** | receives Vapi tool calls and passes clean data into LangGraph |
-| **LangGraph** | validates requests, stores workflow state and decides which node runs next |
+| **LangGraph** | validates each tool call, holds the state for that one request and decides which node runs next |
 | **Appointment Service** | contains the Google Calendar operations |
 | **Google Calendar** | stores the actual appointments and availability |
 
@@ -129,6 +129,19 @@ cancel_appointment
 The graph routes them like this:
 
 ![LangGraph workflow](docs/images/langgraph-workflow.png)
+
+In text:
+
+```text
+check_availability      validate → check_availability → finalize
+book_appointment        validate → book → finalize
+reschedule_appointment  validate → reschedule → finalize
+cancel_appointment      validate → cancel → finalize
+invalid request         validate → handle_error → finalize
+```
+
+Each action goes straight to one node after validation. The book, reschedule and cancel nodes don't need a separate availability or lookup step first, because the appointment service already does those checks inside the same call. That way no action asks Google Calendar the same thing twice.
+
 ### Shared state
 
 The graph uses a small `AppointmentState` object:
@@ -195,12 +208,11 @@ the full path is:
 4. Vapi sends the tool call to FastAPI
 5. FastAPI converts the tool arguments into AppointmentState
 6. LangGraph validates the request
-7. LangGraph checks Google Calendar availability
-8. The graph routes to the booking node
-9. Google Calendar creates the event
-10. LangGraph returns the final result
-11. FastAPI sends the tool result back to Vapi
-12. Elliot v2 speaks the confirmation
+7. The graph routes to the booking node
+8. The booking node checks Google Calendar availability and creates the event
+9. LangGraph returns the final result
+10. FastAPI sends the tool result back to Vapi
+11. Elliot v2 speaks the confirmation
 ```
 
 The Vapi prompt also tells the assistant not to claim that something was booked, moved or cancelled until the backend reports success.
@@ -214,6 +226,7 @@ The appointment service talks directly to Google Calendar.
 | Scheduling Action | Google Calendar Operation |
 |---|---|
 | Check availability | FreeBusy API |
+| Check availability when rescheduling | `events.list` (so the appointment being moved doesn't block itself) |
 | Create appointment | `events.insert` |
 | Find appointment | `events.get` |
 | Reschedule appointment | `events.update` |
@@ -221,11 +234,17 @@ The appointment service talks directly to Google Calendar.
 
 The Google Calendar event ID is also used as the internal appointment ID, so I did not need a second database just to track appointments.
 
-Before creating a booking, the service checks availability again so it does not blindly create an event if the slot became occupied after the first check.
+Before creating or moving a booking, the service checks availability right before writing to the calendar. The check and the write happen inside a `threading.Lock`, so two callers booking the same slot at the same moment can't both get it. That lock only works inside one server process. It doesn't protect against several workers or servers, or against someone editing the calendar by hand at the same moment.
+
+Deleted events are treated as not found. `events.get` returns a deleted event with `status: "cancelled"`, and deleting an already deleted event returns `410`, so both of those count as "appointment not found".
+
+Reschedule availability uses `events.list` instead of FreeBusy and skips the appointment being moved, cancelled events and events marked as "free". Without that, moving a 3:00 appointment to 3:15 would fail because it overlaps with itself.
 
 ---
 
 ## Latency Tracking
+
+<!-- TODO: update after re-measuring -->
 
 I added timing around every LangGraph node and around the full FastAPI request.
 
@@ -283,9 +302,20 @@ It handles:
 - unknown tool names
 - occupied time slots
 - missing calendar events
+- events that were already deleted
 - repeated cancellation attempts
+- two bookings for the same slot at the same time (within one server process)
+- webhook requests without the right Vapi secret
 
 The Vapi assistant also gets the current date and time in its system prompt so dates like “Friday” or “September 18” are resolved against the current year instead of the model guessing.
+
+---
+
+## Security
+
+- `credentials.json`, `token.json` and `.env` stay local and are excluded from Git.
+- The webhook checks the `x-vapi-secret` header against `VAPI_SECRET` from `.env` and returns `401` if it doesn't match. If `VAPI_SECRET` isn't set, the server logs a warning at startup and lets every request through, which is only meant for local testing.
+- Appointment IDs are only passed between the backend and the LLM in tool results. The caller never hears them.
 
 ---
 
@@ -303,8 +333,8 @@ The Vapi assistant also gets the current date and time in its system prompt so d
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/YOUR_REPOSITORY.git
-cd YOUR_REPOSITORY
+git clone https://github.com/praj1t/Callender.git
+cd Callender
 ```
 
 ### 2. Create a virtual environment
@@ -355,7 +385,17 @@ token.json
 
 Both files should stay local and are excluded from Git.
 
-### 5. Start FastAPI
+### 5. Set the Vapi secret
+
+Copy `.env.example` to `.env` and pick a long random value:
+
+```text
+VAPI_SECRET=some-long-random-string
+```
+
+In Vapi, send the same value in the `x-vapi-secret` header on all four tools. If `VAPI_SECRET` is empty, the server still runs but doesn't check the header.
+
+### 6. Start FastAPI
 
 ```bash
 uvicorn app.main:app --reload --port 8000
@@ -375,7 +415,7 @@ Expected response:
 }
 ```
 
-### 6. Start ngrok
+### 7. Start ngrok
 
 In another terminal:
 
@@ -395,7 +435,7 @@ Your Vapi webhook becomes:
 https://example.ngrok-free.app/vapi/webhook
 ```
 
-### 7. Create the Vapi tools
+### 8. Create the Vapi tools
 
 Create these four function tools.
 
@@ -431,6 +471,8 @@ Point all four tools to:
 https://YOUR-NGROK-URL/vapi/webhook
 ```
 
+and add the `x-vapi-secret` header with your `VAPI_SECRET` value.
+
 All appointment times should be sent as ISO 8601 values with a timezone offset.
 
 Example:
@@ -439,7 +481,7 @@ Example:
 2026-09-18T15:00:00-04:00
 ```
 
-### 8. Configure the Vapi assistant
+### 9. Configure the Vapi assistant
 
 The assistant should:
 
@@ -461,7 +503,7 @@ LLM:   Gemini 3.1 Flash Lite
 Voice: Elliot v2
 ```
 
-### 9. Start talking
+### 10. Start talking
 
 Open the assistant in Vapi and press **Talk**.
 
@@ -487,7 +529,7 @@ The same conversation should go through all four workflow types while keeping th
 
 ## Testing
 
-The project currently has **10 passing pytest tests**.
+The project currently has **17 passing pytest tests**.
 
 The tests cover:
 
@@ -497,13 +539,19 @@ The tests cover:
 - available slots
 - unavailable slots
 - successful booking
-- appointment-not-found handling
 - successful cancellation
 - LangGraph booking routing
 - Vapi webhook handling
+- wrong and correct Vapi secret
 - latency data produced by graph execution
+- node timings only containing the current request
+- rescheduling by 15 minutes over the same appointment
+- rescheduling into a different appointment
+- rescheduling an appointment that was deleted
+- cancelling the same appointment twice
+- two bookings for the same slot at the same time
 
-Google Calendar calls are replaced with predictable fake results during automated tests using pytest's `monkeypatch`. That means the tests do not create or delete real calendar events.
+Google Calendar calls are replaced with predictable fake results during automated tests using pytest's `monkeypatch` and `unittest.mock`. That means the tests do not create or delete real calendar events.
 
 Run the test suite with:
 
@@ -514,7 +562,7 @@ pytest -v
 Example result:
 
 ```text
-10 passed
+17 passed
 ```
 
 ### Test Result
@@ -522,7 +570,7 @@ Example result:
 <details>
 <summary>View pytest result</summary>
 
-![Pytest results](\docs\images\pytest-results.png)
+![Pytest results](docs/images/pytest-results.png)
 
 *Automated test suite passing.*
 
@@ -548,14 +596,20 @@ Example result:
 ├── tests/
 │   ├── test_nodes.py
 │   ├── test_graph.py
+│   ├── test_service.py
 │   └── test_webhook.py
 │
 ├── experiments/
-│   ├── try_google_calendar.py
-│   ├── try_booking_flow.py
-│   ├── try_langgraph.py
-│   └── try_appointment_service.py
+│   ├── trying_gcalendar.py
+│   ├── trying_booking_flow.py
+│   ├── trying_langgraph.py
+│   ├── trying_latency.py
+│   └── baseline_latency.txt
 │
+├── docs/
+│   └── images/
+│
+├── .env.example
 ├── .gitignore
 ├── requirements.txt
 └── README.md
