@@ -61,14 +61,6 @@ def test_successful_booking(monkeypatch):
     assert result["status"] == "success"
     assert result["appointment_id"] == "fake-event-123"
 
-def test_appointment_not_found(monkeypatch):
-    monkeypatch.setattr(nodes,"find_appointment",lambda appointment_id: None)
-    state = {
-        "appointment_id": "missing-id"
-    }
-    result = nodes.find_existing_appointment_node(state)
-    assert result["status"] == "appointment_not_found"
-
 def test_successful_cancellation(monkeypatch):
     monkeypatch.setattr(nodes,"cancel_appointment",lambda appointment_id: True)
     state = {

@@ -105,10 +105,10 @@ def reschedule_appointment(appointment_id,new_start_time,duration_minutes=30):
 
     event = find_appointment(appointment_id)
     if event is None:
-        return None
+        return {"status": "not_found"}
 
     if not check_availability(new_start_time, duration_minutes):
-        return None
+        return {"status": "unavailable"}
 
     service = get_calendar_service()
     new_start = datetime.fromisoformat(new_start_time)
@@ -119,6 +119,7 @@ def reschedule_appointment(appointment_id,new_start_time,duration_minutes=30):
     updated_event = service.events().update(calendarId=CALENDAR_ID,eventId=appointment_id,body=event).execute()
 
     return {
+        "status": "success",
         "appointment_id": updated_event["id"],
         "old_start_time": old_start,
         "new_start_time": updated_event["start"]["dateTime"]

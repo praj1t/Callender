@@ -1,6 +1,6 @@
 from datetime import datetime
 from app.graph.state import AppointmentState
-from app.services.appointment_service import (check_availability,create_appointment,find_appointment,reschedule_appointment,cancel_appointment)
+from app.services.appointment_service import (check_availability,create_appointment,reschedule_appointment,cancel_appointment)
 
 def validate_request(state: AppointmentState):
     action = state.get("action")
@@ -79,24 +79,17 @@ def book_appointment_node(state: AppointmentState):
         "error": None
     }
 
-def find_existing_appointment_node(state: AppointmentState):
-    appointment = find_appointment(state["appointment_id"])
-    if appointment is None:
-        return {
-            "status": "appointment_not_found",
-            "result_message": "I could not find that appointment."
-        }
-    return {
-        "status": "appointment_found",
-        "error": None
-    }
-
 def reschedule_appointment_node(state: AppointmentState):
     appointment = reschedule_appointment(
         appointment_id=state["appointment_id"],
         new_start_time=state["requested_start"]
     )
-    if appointment is None:
+    if appointment["status"] == "not_found":
+        return {
+            "status": "appointment_not_found",
+            "result_message": "I could not find that appointment."
+        }
+    if appointment["status"] == "unavailable":
         return {
             "status": "unavailable",
             "result_message": "The new appointment time is not available."

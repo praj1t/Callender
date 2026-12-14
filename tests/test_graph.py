@@ -6,7 +6,6 @@ from app.graph.workflow import appointment_graph
 
 def test_graph_routes_booking(monkeypatch):
 
-    monkeypatch.setattr(nodes,"check_availability",lambda start_time: True)
     monkeypatch.setattr(nodes,"create_appointment",lambda caller_name,
         start_time: {
             "appointment_id": "graph-test-id",
