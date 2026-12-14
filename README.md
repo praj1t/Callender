@@ -244,44 +244,54 @@ Reschedule availability uses `events.list` instead of FreeBusy and skips the app
 
 ## Latency Tracking
 
-<!-- TODO: update after re-measuring -->
-
 I added timing around every LangGraph node and around the full FastAPI request.
 
 A booking log looks like:
 
 ```text
-call_id=... action=book_appointment node=validate status=validated latency_ms=0.02
-call_id=... action=book_appointment node=check_availability status=available latency_ms=541.82
-call_id=... action=book_appointment node=book status=success latency_ms=988.63
+call_id=... action=book_appointment node=validate status=validated latency_ms=0.01
+call_id=... action=book_appointment node=book status=success latency_ms=335.72
 call_id=... action=book_appointment node=finalize status=success latency_ms=0.00
-call_id=... action=book_appointment status=success total_backend_ms=1544.25
+call_id=... action=book_appointment status=success total_backend_ms=337.98
 ```
+
+*(Numbers from run 1 of `experiments/after_latency.txt`. The total there was measured around `appointment_graph.invoke` in the script, not around the FastAPI request.)*
 
 ### Measured backend latency
 
-These numbers came from real local runs against Google Calendar.
+These numbers came from real local runs against Google Calendar using `experiments/trying_latency.py`. Each action ran 5 times. The table uses the **warm average of runs 2-5**, because run 1 includes one-time setup (and in the baseline, my Google sign-in).
 
-#### Availability request
+- Before: `experiments/baseline_latency.txt`
+- After: `experiments/after_latency.txt`
 
-| Stage | Measured Time |
-|---|---:|
-| Validation | ~0.01 ms |
-| Calendar availability node | ~357 ms |
-| Finalize | ~0 ms |
-| **Total backend** | **~392 ms** |
+| Action | Before (ms) | After (ms) | Saved (ms) | Change |
+|---|---:|---:|---:|---:|
+| check_availability | 352.81 | 126.23 | 226.58 | −64.2% |
+| book_appointment | 1175.31 | 385.17 | 790.14 | −67.2% |
+| reschedule_appointment | 1944.77 | 626.87 | 1317.90 | −67.7% |
+| cancel_appointment | 841.25 | 277.46 | 563.79 | −67.0% |
 
-#### Booking request
+Percentages are rounded down.
 
-| Stage | Measured Time |
-|---|---:|
-| Validation | ~0.02 ms |
-| Calendar availability node | ~542 ms |
-| Booking node | ~989 ms |
-| Finalize | ~0 ms |
-| **Total backend** | **~1,544 ms** |
+Node breakdown (warm averages, ms):
 
-From these runs, the LangGraph routing itself is basically negligible compared with the time spent waiting on Google Calendar.
+| Action | Before | After |
+|---|---|---|
+| check_availability | check_availability 349.54 | check_availability 124.57 |
+| book_appointment | check_availability 361.75 + book 810.11 | book 383.39 |
+| reschedule_appointment | find_existing 414.30 + check_availability 319.68 + reschedule 1205.43 | reschedule 625.37 |
+| cancel_appointment | find_existing 361.26 + cancel 474.38 | cancel 276.07 |
+
+Two changes happened between these runs:
+
+1. The Google Calendar client is now built once and reused, instead of being rebuilt (and `token.json` re-read) on every call.
+2. The graph no longer runs a separate availability or lookup node before book, reschedule and cancel, so duplicate Google Calendar calls are gone.
+
+`check_availability` makes the same single FreeBusy call before and after, so its drop comes from reusing the client. For the other actions both changes are mixed together and these runs can't separate them.
+
+These are only 4 warm runs each, on my own machine and network, so treat them as rough numbers.
+
+The LangGraph routing itself (validate and finalize) stays at about 0.01 ms or less, so almost all the time is spent waiting on Google Calendar.
 
 This is separate from Vapi's ~1,640 ms voice stack estimate, which is for the STT, model and TTS side of the conversation.
 
