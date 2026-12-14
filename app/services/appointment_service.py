@@ -34,7 +34,7 @@ def get_calendar_service():
     cached.service = build("calendar", "v3", credentials=credentials, cache_discovery=False)
     return cached.service
 
-def check_availability(start_time, duration_minutes=30):
+def check_availability(start_time, duration_minutes=30, ignore_event_id=None):
 
     service = get_calendar_service()
     start = datetime.fromisoformat(start_time)
@@ -43,6 +43,18 @@ def check_availability(start_time, duration_minutes=30):
         return False
 
     end = start + timedelta(minutes=duration_minutes)
+
+    if ignore_event_id:
+        result = service.events().list(calendarId=CALENDAR_ID,timeMin=start.isoformat(),timeMax=end.isoformat(),singleEvents=True).execute()
+        for event in result.get("items", []):
+            if event["id"] == ignore_event_id:
+                continue
+            if event.get("status") == "cancelled":
+                continue
+            if event.get("transparency") == "transparent":
+                continue
+            return False
+        return True
 
     body = {
         "timeMin": start.isoformat(),
@@ -107,7 +119,7 @@ def reschedule_appointment(appointment_id,new_start_time,duration_minutes=30):
     if event is None:
         return {"status": "not_found"}
 
-    if not check_availability(new_start_time, duration_minutes):
+    if not check_availability(new_start_time, duration_minutes, ignore_event_id=appointment_id):
         return {"status": "unavailable"}
 
     service = get_calendar_service()
