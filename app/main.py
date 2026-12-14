@@ -8,7 +8,7 @@ from app.graph.workflow import appointment_graph
 
 load_dotenv()
 
-app = FastAPI(title="Vapi LangGraph Appointment Agent")
+app = FastAPI(title="Callender - AI Voice Appointment Agent")
 
 logging.basicConfig(level=logging.INFO,format="%(asctime)s | %(levelname)s | %(message)s")
 
