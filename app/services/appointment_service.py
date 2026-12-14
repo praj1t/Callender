@@ -107,6 +107,8 @@ def find_appointment(appointment_id):
     service = get_calendar_service()
     try:
         event = service.events().get(calendarId=CALENDAR_ID,eventId=appointment_id).execute()
+        if event.get("status") == "cancelled":
+            return None
         return event
     except HttpError as error:
         if error.resp.status == 404:
@@ -143,6 +145,6 @@ def cancel_appointment(appointment_id):
         service.events().delete(calendarId=CALENDAR_ID,eventId=appointment_id).execute()
         return True
     except HttpError as error:
-        if error.resp.status == 404:
+        if error.resp.status in (404, 410):
             return False
         raise

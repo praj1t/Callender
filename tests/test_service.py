@@ -1,4 +1,6 @@
 from unittest.mock import MagicMock
+import httplib2
+from googleapiclient.errors import HttpError
 import app.services.appointment_service as service
 
 
@@ -40,3 +42,22 @@ def test_reschedule_into_other_event(monkeypatch):
     result = service.reschedule_appointment("event-being-moved","2030-09-20T15:15:00-04:00")
     assert result["status"] == "unavailable"
     calendar.events.return_value.update.assert_not_called()
+
+
+def test_cancel_twice(monkeypatch):
+    calendar = MagicMock()
+    gone = HttpError(httplib2.Response({"status": 410}), b"Resource has been deleted")
+    calendar.events.return_value.delete.return_value.execute.side_effect = [{}, gone]
+    monkeypatch.setattr(service,"get_calendar_service",lambda: calendar)
+
+    assert service.cancel_appointment("fake-event-123") is True
+    assert service.cancel_appointment("fake-event-123") is False
+
+
+def test_reschedule_deleted_event(monkeypatch):
+    calendar = fake_calendar_with([])
+    calendar.events.return_value.get.return_value.execute.return_value["status"] = "cancelled"
+    monkeypatch.setattr(service,"get_calendar_service",lambda: calendar)
+
+    result = service.reschedule_appointment("event-being-moved","2030-09-20T15:15:00-04:00")
+    assert result["status"] == "not_found"
